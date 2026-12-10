@@ -1,0 +1,9 @@
+build/
+*.o
+*.exe
+*.EXE
+*.wasm
+.vscode/
+.idea/
+.DS_Store
+!third_party/cwsdpmi/CWSDSTUB.EXE
