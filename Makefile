@@ -1,4 +1,4 @@
-# Сборка порта Sokoban (1982) под Linux, Windows, MS-DOS и Web.
+# Сборка порта Sokoban (1982) под Linux, Windows, MS-DOS и Web + автотесты.
 
 CFLAGS   ?= -O2
 WARN      = -std=c99 -Wall -Wextra
@@ -14,11 +14,13 @@ CORE_SRC = src/engine.c $(LUA_SRC)
 GAME_SRC = src/main.c $(CORE_SRC)
 DEPS     = $(wildcard src/*.h) build/game_lua.h
 
-.PHONY: all linux windows dos web platforms clean
+.PHONY: all linux windows dos web platforms test test-mips test-windows check clean
 
 all: linux
 
 platforms: linux windows dos web
+
+check: test test-mips test-windows
 
 # --- Встраивание Lua-скрипта в исполняемый файл ---
 HOSTCC ?= cc
@@ -67,6 +69,37 @@ build/web/index.html: $(GAME_SRC) src/plat_web.c web/shell.html $(DEPS)
 	$(EMCC) -O2 $(WARN) $(INCLUDES) --shell-file web/shell.html \
 	  -s ALLOW_MEMORY_GROWTH=1 -s MINIFY_HTML=0 -o $@ \
 	  $(GAME_SRC) src/plat_web.c
+
+# --- Автотесты (без платформенного слоя: только ядро + логика) ---
+TEST_SRC  = $(wildcard tests/*.c) $(CORE_SRC)
+TEST_DEPS = $(DEPS) tests/test.h build/invariants_lua.h
+
+build/invariants_lua.h: tests/invariants.lua build/bin2c
+	build/bin2c invariants_lua $< $@
+
+build/test/run_tests: $(TEST_SRC) $(TEST_DEPS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(WARN) $(INCLUDES) -Itests -o $@ $(TEST_SRC) -lm
+
+test: build/test/run_tests
+	build/test/run_tests
+
+# --- Тесты на 32-битном big-endian процессоре MIPS (QEMU) ---
+MIPS_CC ?= mips-linux-gnu-gcc
+build/test-mips/run_tests: $(TEST_SRC) $(TEST_DEPS)
+	@mkdir -p $(dir $@)
+	$(MIPS_CC) $(CFLAGS) $(WARN) $(INCLUDES) -Itests -static -o $@ $(TEST_SRC) -lm
+
+test-mips: build/test-mips/run_tests
+	qemu-mips $< 50
+
+# --- Тесты, собранные под Windows (MinGW-w64), запуск в Wine ---
+build/test-windows/run_tests.exe: $(TEST_SRC) $(TEST_DEPS)
+	@mkdir -p $(dir $@)
+	$(WIN_CC) $(CFLAGS) $(WARN) $(INCLUDES) -Itests -static -o $@ $(TEST_SRC)
+
+test-windows: build/test-windows/run_tests.exe
+	WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=" wine $< 50
 
 clean:
 	rm -rf build
