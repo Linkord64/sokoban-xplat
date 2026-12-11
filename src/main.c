@@ -66,7 +66,7 @@ static void frame(void) {
 int main(void) {
     char err[INIT_ERR_SIZE];
 
-    if (!plat_init()) {
+    if (plat_init() != 0) {
         fprintf(stderr, "Error: platform init failed\n");
         return 1;
     }
