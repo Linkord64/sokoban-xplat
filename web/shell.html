@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOKOBAN (1982)</title>
+<style>
+  body {
+    margin: 0; padding: 16px; background: #111; color: #ddd;
+    font-family: "Courier New", monospace; text-align: center;
+  }
+  h1 { margin: 0 0 12px; color: #ff5; letter-spacing: 6px; font-size: 20px; }
+  canvas {
+    border: 2px solid #444; background: #000;
+    max-width: 100%; height: auto; display: block; margin: 0 auto;
+    touch-action: none;
+  }
+  .pad {
+    display: inline-grid; grid-template-columns: repeat(3, 56px);
+    gap: 6px; margin-top: 14px;
+  }
+  .pad button {
+    height: 44px; background: #222; color: #eee; border: 1px solid #555;
+    border-radius: 6px; font: bold 15px "Courier New", monospace; cursor: pointer;
+  }
+  .pad button:active { background: #444; }
+  .wide { grid-column: span 3; }
+  .hint { margin-top: 12px; font-size: 13px; color: #999; line-height: 1.6; }
+</style>
+</head>
+<body>
+<h1>SOKOBAN</h1>
+<canvas id="screen"></canvas>
+<div class="pad">
+  <button onclick="sokoKey(6)">U</button>
+  <button onclick="sokoKey(1)">▲</button>
+  <button onclick="sokoKey(7)">R</button>
+  <button onclick="sokoKey(3)">◄</button>
+  <button onclick="sokoKey(2)">▼</button>
+  <button onclick="sokoKey(4)">►</button>
+  <button onclick="sokoKey(9)">P</button>
+  <button onclick="sokoKey(10)">H</button>
+  <button onclick="sokoKey(8)">N</button>
+  <button class="wide" onclick="sokoKey(5)">ENTER / START</button>
+</div>
+<div class="hint">
+  Arrows / WASD — Move &amp; Push | U — Undo | R — Restart | N/P — Level | H — Help<br>
+  Port of Sokoban (Hiroyuki Imabayashi, Thinking Rabbit, 1982). C99 + Lua 5.4 + WebAssembly.
+</div>
+{{{ SCRIPT }}}
+</body>
+</html>
