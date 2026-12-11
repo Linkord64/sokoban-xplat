@@ -1,6 +1,10 @@
+
+/* Платформенный слой для Linux/Unix: терминал (termios + ANSI-коды). */
 #define _POSIX_C_SOURCE 200809L
 
+#include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
@@ -8,27 +12,49 @@
 #include "platform.h"
 
 static struct termios saved_term;
+static int term_active = 0;
 
 /* Перекодировка 8 базовых цветов CGA -> ANSI (синий и красный поменяны). */
 static const int cga_to_ansi[8] = {0, 4, 2, 6, 1, 5, 3, 7};
 
+static void restore_term(void) {
+    static const char seq[] = "\033[?7h\033[0m\033[?25h\033[?1049l";
+    if (!term_active) return;
+    term_active = 0;
+    if (write(STDOUT_FILENO, seq, sizeof(seq) - 1) < 0) {}
+    tcsetattr(STDIN_FILENO, TCSANOW, &saved_term);
+}
+
+static void on_signal(int sig) {
+    restore_term();
+    _exit(128 + sig);
+}
+
 int plat_init(void) {
     struct termios raw;
-    if (tcgetattr(STDIN_FILENO, &saved_term) != 0) return -1;
+    if (!isatty(STDIN_FILENO) || tcgetattr(STDIN_FILENO, &saved_term) != 0) {
+        perror("plat_tty: tcgetattr");
+        return -1;
+    }
     raw = saved_term;
     raw.c_lflag &= (tcflag_t)~(ICANON | ECHO);
     raw.c_cc[VMIN] = 0;
     raw.c_cc[VTIME] = 0;
-    tcsetattr(STDIN_FILENO, TCSANOW, &raw);
-    fputs("\033[?1049h\033[?25l\033[2J", stdout);
+    if (tcsetattr(STDIN_FILENO, TCSANOW, &raw) != 0) {
+        perror("plat_tty: tcsetattr");
+        return -1;
+    }
+    term_active = 1;
+    atexit(restore_term);
+    signal(SIGINT, on_signal);
+    signal(SIGTERM, on_signal);
+    fputs("\033[?1049h\033[?25l\033[?7l\033[2J\033[H", stdout);
     fflush(stdout);
     return 0;
 }
 
 void plat_quit(void) {
-    fputs("\033[0m\033[?25h\033[?1049l", stdout);
-    fflush(stdout);
-    tcsetattr(STDIN_FILENO, TCSANOW, &saved_term);
+    restore_term();
 }
 
 int plat_key(void) {

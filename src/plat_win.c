@@ -1,4 +1,5 @@
 /* Платформенный слой для Windows (x86-64): консоль WinAPI. */
+#include <stdio.h>
 #include <windows.h>
 
 #include "platform.h"
@@ -10,20 +11,31 @@ static CONSOLE_CURSOR_INFO saved_cursor;
 
 int plat_init(void) {
     CONSOLE_CURSOR_INFO cursor;
-    COORD size = {SCREEN_W, SCREEN_H};
+    CONSOLE_SCREEN_BUFFER_INFO csbi;
+    COORD home = {0, 0};
+    DWORD written;
 
     h_out = GetStdHandle(STD_OUTPUT_HANDLE);
     h_in = GetStdHandle(STD_INPUT_HANDLE);
     if (h_out == INVALID_HANDLE_VALUE || h_in == INVALID_HANDLE_VALUE) {
+        fprintf(stderr, "plat_win: invalid console handle\n");
         return -1;
     }
     GetConsoleMode(h_in, &saved_mode);
     SetConsoleMode(h_in, ENABLE_EXTENDED_FLAGS);
-    GetConsoleCursorInfo(h_out, &saved_cursor);
-    cursor = saved_cursor;
-    cursor.bVisible = FALSE;
-    SetConsoleCursorInfo(h_out, &cursor);
-    SetConsoleScreenBufferSize(h_out, size);
+    FlushConsoleInputBuffer(h_in);
+
+    if (GetConsoleCursorInfo(h_out, &saved_cursor)) {
+        cursor = saved_cursor;
+        cursor.bVisible = FALSE;
+        SetConsoleCursorInfo(h_out, &cursor);
+    }
+    if (GetConsoleScreenBufferInfo(h_out, &csbi)) {
+        DWORD cells = (DWORD)csbi.dwSize.X * (DWORD)csbi.dwSize.Y;
+        FillConsoleOutputAttribute(h_out, 7, cells, home, &written);
+        FillConsoleOutputCharacterA(h_out, ' ', cells, home, &written);
+        SetConsoleCursorPosition(h_out, home);
+    }
     SetConsoleTitleA("Sokoban (1982)");
     return 0;
 }
